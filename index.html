@@ -68,7 +68,9 @@ body.vs #ab{display:none}
 @keyframes bl{50%{opacity:.2}}
 #bm{position:fixed;left:0;top:0;pointer-events:none;z-index:3;border:0;border-radius:0;aspect-ratio:auto}
 #img{max-width:80vw;max-height:70vh}
-</style></head><body>
+</style>
+</head>
+<body>
 <canvas id="bm"></canvas>
 <div id="title"><div style="font-size:64px">🗾</div><div id="ttl">日本の都市合体ゲーム</div><div id="tsub">日本を育てよう</div><div id="ttap">タップしてスタート</div></div>
 <div id="lobby"><b style="font-size:20px">日本の都市合体ゲーム</b>
@@ -107,7 +109,7 @@ const dpr=Math.min(window.devicePixelRatio||1,2);
 cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
 let balls=[],cur=0,nxt=0,x=W/2,cool=0,over=false,best=0,power=0,goalL=3,evt=20,msg="",msgT=0,jam=0,shield=0,fx=[],lastTap={b:null,t:0},skipDrop=false,conn=null,peer=null,lock=0,pun=null,res="",opp=0,sentP=-1,rdy=false,opRdy=false,ob=[],bt=0,gone=false,pb=0,tl=120,pre=0,cdq=-1,rate=1,hype=false,fever=false,fvt=0,evs=40,flip=false,msl=0,shown=false,ab=[0,0,0,0,0,0,0,0,0,0];
 const GOAL=800,SU={r:39,n:"しゅうまい",c:"#f3dc9a",tc:"#5a3b12"};
-let isCpu=false,cpuTimer=null,matchTimer=null;
+let isCpu=false,cpuTimer=null,matchTimer=null,isHost=false;
 try{best=+localStorage.getItem("sg_bp")||0}catch(e){}
 const rnd=()=>Math.floor(Math.random()*4);
 const $=id=>document.getElementById(id);
@@ -171,14 +173,11 @@ function hit(l){sfx("hit",l);
 }
 const mc=$("mc"),mx=mc.getContext("2d");mc.width=W;mc.height=H;
 function mini(){const cs=getComputedStyle(document.documentElement);mx.clearRect(0,0,W,H);mx.fillStyle=cs.getPropertyValue("--box");mx.fillRect(0,0,W,H);mx.setLineDash([12,12]);mx.strokeStyle=cs.getPropertyValue("--line");mx.lineWidth=4;mx.beginPath();mx.moveTo(0,LINE);mx.lineTo(W,LINE);mx.stroke();mx.setLineDash([]);for(const q of ob){const t=q[3]===2?{r:T[q[2]].r,c:"#c8742a"}:q[3]?SU:T[q[2]];mx.fillStyle=t.c;mx.beginPath();mx.arc(q[0],q[1],t.r,0,7);mx.fill();mx.lineWidth=3;mx.strokeStyle="rgba(0,0,0,.35)";mx.stroke()}}
-function go(){if(rdy&&opRdy)startVs()}
-function recv(m){if(m.t==="rdy"){opRdy=true;go();return}if(m.t==="leave"){if(!over){res="勝ち(相手が退出)";over=true}gone=true;return}if(over)return;if(m.t==="atk")hit(m.l);else if(m.t==="pw"){opp=m.p;ui()}else if(m.t==="bd"){ob=m.b}else if(m.t==="fev"){note("相手がフィーバー!");sfx("bad")}else if(m.t==="fin"){res="負け";over=true}else if(m.t==="over"){res="勝ち";over=true}}
-function setup(k){isCpu=false;conn=k;document.body.classList.add("vs");$("mw").hidden=false;$("rs").hidden=true;$("lv").hidden=false;$("lobby").hidden=true;k.on("data",recv);k.on("close",()=>{if(!over){res="勝ち(相手が退出)";over=true}gone=true});startVs()}
-
+// CPU対戦モードのセットアップ
 function setupCpu(){
- isCpu=true;conn={open:true,send:()=>{}};
+ isHost=true;isCpu=true;conn={open:true,send:()=>{}};
  document.body.classList.add("vs");$("mw").hidden=true;$("rs").hidden=true;$("lv").hidden=false;$("lobby").hidden=true;
- startVs();
+ startVsHost();
  cpuTimer=setInterval(()=>{
   if(over||pre>0)return;
   opp+=Math.floor(Math.random()*5)+2;
@@ -190,6 +189,7 @@ function setupCpu(){
 
 function rmTop(){if(!balls.length)return;let m=balls[0];for(const b of balls)if(b.y<m.y)m=b;balls.splice(balls.indexOf(m),1)}
 function fireEvent(h){const pool=EV.filter(e=>(e[1]==="妨害")===h);const e=pool[Math.floor(Math.random()*pool.length)];if(e[1]==="妨害"&&shield>0){shield--;note("アメリカの支援で"+e[0]+"の妨害を防いだ");return}e[3]();note(e[0]+"の"+e[1]+": "+e[2]);sfx(e[1]==="妨害"?"bad":"good")}
+
 function step(dt){
  for(const b of balls){
   b.vy+=(flip?-1800:1800)*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.age+=dt;const r=T[b.l].r;
@@ -216,6 +216,7 @@ function step(dt){
   balls=balls.filter(b=>!b.dead);ui();
  }
 }
+
 function ball(px,py,l,o){
  const t=o||T[l];ctx.fillStyle=t.c;ctx.beginPath();ctx.arc(px,py,t.r,0,7);ctx.fill();
  ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.25)";ctx.stroke();
@@ -223,6 +224,7 @@ function ball(px,py,l,o){
  ctx.font="bold "+fs+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
  ctx.fillStyle=t.tc;ctx.fillText(t.n,px,py);
 }
+
 function draw(){
  const cs=getComputedStyle(document.documentElement);
  const fg=cs.getPropertyValue("--fg"),box=cs.getPropertyValue("--box"),ln=cs.getPropertyValue("--line");
@@ -239,13 +241,15 @@ function draw(){
  if(pun){const p=1-pun.t/1.6,a=Math.min(1,pun.t*2),fp=pun.x+90*(1-Math.min(1,p*5));ctx.globalAlpha=a;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="110px serif";ctx.fillText("😵",pun.x,pun.y);ctx.font="90px serif";ctx.fillText("👊",fp+40,pun.y);if(p>.2)ctx.fillText("💥",pun.x+10,pun.y-60);ctx.globalAlpha=1}
  if(msgT>0){ctx.globalAlpha=Math.min(1,msgT);ctx.fillStyle="rgba(0,0,0,.7)";ctx.fillRect(10,104,W-20,36);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 14px sans-serif";ctx.fillText(msg,W/2,122);ctx.globalAlpha=1}
 }
+
 function px(e){const r=cv.getBoundingClientRect(),rr=T[cur].r;x=Math.max(rr,Math.min(W-rr,(e.clientX-r.left)/r.width*W))}
-cv.addEventListener("pointerdown",e=>{if(over){if(conn&&conn.open&&!gone&&!isCpu){if(!rdy){rdy=true;conn.send({t:"rdy"});go()}}else if(conn)location.reload();else startSolo();return}px(e);if(pre>0)return;const h=hitM(e),n=performance.now();skipDrop=!!h;if(h){if(lastTap.b===h&&n-lastTap.t<350){absorb(h);lastTap.b=null}else lastTap={b:h,t:n};}});
+cv.addEventListener("pointerdown",e=>{if(over){if(conn&&conn.open&&!gone&&!isCpu){if(!rdy){rdy=true;conn.send({t:"rdy"});if(isHost)go();}}else if(conn)location.reload();else startSolo();return}px(e);if(pre>0)return;const h=hitM(e),n=performance.now();skipDrop=!!h;if(h){if(lastTap.b===h&&n-lastTap.t<350){absorb(h);lastTap.b=null}else lastTap={b:h,t:n};}});
 cv.addEventListener("pointermove",px);
 cv.addEventListener("pointerup",e=>{if(over||cool>0||skipDrop||pre>0)return;px(e);drop()});
 $("rs").addEventListener("click",()=>{if(!conn)startSolo()});
 $("ch").innerHTML=T.map(t=>'<span style="background:'+t.c+';color:'+t.tc+'">'+t.n+'</span>').join("→");
 $("tg").addEventListener("click",()=>{$("ch").hidden=!$("ch").hidden});
+
 let last=performance.now();
 function loop(n){
  const dt=Math.min((n-last)/1000,1/30);last=n;const nh=!over&&pre<=0&&!fever&&(conn?Math.max(power,opp)>=GOAL*.75:tl<=10);if(nh&&!hype)note(conn?"勝負どころ! BGM加速":"ラスト10秒!");hype=nh;fever=!over&&fvt>0;rate+=((hype?1.3:1)-rate)*Math.min(1,dt*3);const pausing=pre>0;if(pausing){pre-=dt;const q=Math.floor(Math.max(pre,0));if(q!==cdq){cdq=q;sfx(q>=1?"beep":"go")}if(pre<=0)bgmGo()}
@@ -264,7 +268,7 @@ function loop(n){
  abUi();drawBeam();drawMsl();draw();if(conn&&!isCpu)mini();requestAnimationFrame(loop);
 }
 
-// 音声機能
+// 音声機能（君が代の音符データ & Web Audio API）
 let AC=null,MG=null,BG=null,mute=false,bgmT=null,bgmEl=null,bgmOn=false,bgmPl=false;
 function au(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=mute?0:1;MG.connect(AC.destination);BG=AC.createGain();BG.gain.value=.6;BG.connect(MG)}catch(e){AC=null}}if(AC&&AC.state==="suspended")AC.resume();return AC}
 function tone(f,d,type,v,t0,glide,dst){const a=au();if(!a)return;const t=t0||a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(glide)o.frequency.exponentialRampToValueAtTime(glide,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v||.15,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dst||MG);o.start(t);o.stop(t+d+.05)}
@@ -281,8 +285,10 @@ function sfx(n,l){const a=au();if(!a)return;const t=a.currentTime;
  else if(n==="go")tone(1320,.5,"square",.12,t);
  else if(n==="win")[523,659,784,1047].forEach((f,i)=>tone(f,.25,"triangle",.3,t+i*.14));
  else if(n==="over")[392,330,262,196].forEach((f,i)=>tone(f,.3,"triangle",.3,t+i*.2))}
-const SA=[67,1,67,.75,65,.25,63,.5,65,.5,67,.5,68,.5,70,.75,70,.25,70,.5,70,.5,70,1.5,0,.5,67,1,67,.75,67,.25,67,.5,68,.5,67,.5,65,.5,63,1,65,1,67,1.5,0,.5,65,.75,67,.25,65,.5,63,.5,62,.5,60,.5,58,.5,60,.5,58,.5,63,.5,65,.5,67,.5,67,.75,65,.25,65,1,67,.75,67,.25,70,.5,70,.5,67,.5,70,.5,67,.5,63,.5,65,.5,70,.5,68,.5,65,.5,67,.75,65,.25,63,1];
-const SB=[58,.75,58,.25,63,2.5,58,.5,63,.75,65,.25,67,3,67,.75,67,.25,70,2.5,67,.5,65,.75,63,.25,65,3,58,.75,58,.25,60,2.5,58,.5,63,.75,65,.25,67,3,70,.75,67,.25,63,2.5,67,.5,65,.75,63,.25,63,3,70,.75,70,.25,72,2.5,70,.5,67,.75,63,.25,65,2.5,70,.5,67,.75,63,.25,58,2.5,58,.5,60,.75,62,.25,63,3,70,.75,70,.25,72,2.5,70,.5,67,.75,63,.25,65,2.5,70,.5,67,.75,63,.25,58,2.5,58,.5,67,.75,65,.25,63,3,0,1];
+
+// 君が代の音符データ
+const SA=[62,1,60,1,62,1,64,1,67,1,64,1,62,2,64,1,67,1,69,1,67,.5,69,.5,74,1,71,1,69,1,67,1,64,1,67,1,69,2,74,1,72,1,74,2,64,1,67,1,69,1,67,1,64,1.5,67,.5,62,2,69,1,72,1,74,2,72,1,74,1,69,1,67,1,69,1,67,.5,64,.5,62,4,0,1];
+const SB=SA;
 const CH=[[3,7,10],[8,0,3],[10,2,5]],CR=[51,56,58];
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function mk(arr,bl,bpm,tr,fv){tr=tr||0;const mel=[];let t=0;for(let i=0;i<arr.length;i+=2){if(arr[i])mel.push([t,arr[i],arr[i+1]]);t+=arr[i+1]}const tot=t,s=60/bpm,ev=[];
@@ -304,8 +310,10 @@ function bgmGo(){if(!bgmOn||bgmPl)return;bgmPl=true;if(bgmEl){bgmEl.currentTime=
 function bgmStop(){bgmPl=false;if(bgmT){clearInterval(bgmT);bgmT=null}if(bgmEl)bgmEl.pause()}
 function bgv(v){if(BG)BG.gain.value=v;if(bgmEl)bgmEl.volume=v*.8}
 $("mu").onclick=()=>{mute=!mute;if(MG)MG.gain.value=mute?0:1;if(bgmEl)bgmEl.muted=mute;$("mu").textContent=mute?"🔇":"🔊"};
-function startSolo(){bgmStop();cdq=-1;reset();pre=3.99}
-function startVs(){bgmStop();cdq=-1;reset();pre=3.99}
+function startSolo(){cdq=-1;reset();pre=3.99}
+function startVsHost(){cdq=-1;reset();pre=3.99}
+function startVsGuest(){cdq=-1;reset();pre=3.99}
+
 function endUi(){
  const top=ab.reduce((m,c,i)=>c?i:m,-1),k=ab.reduce((s,c)=>s+c,0);
  $("e1").textContent=res||"ゲームオーバー";
@@ -331,11 +339,10 @@ function save(){
   $("img").src=u;$("imgw").hidden=false;
  });
 }
-$("eb").onclick=()=>{if(conn){if(isCpu){startVs();return}if(gone||!conn.open){location.reload();return}if(!rdy){rdy=true;conn.send({t:"rdy"});go()}}else startSolo()};
+$("eb").onclick=()=>{if(conn){if(isCpu){startVsHost();return}if(gone||!conn.open){location.reload();return}if(!rdy){rdy=true;conn.send({t:"rdy"});if(isHost)go();}}else startSolo()};
 $("es").onclick=save;
 $("ex").onclick=()=>{if(conn&&conn.open&&!isCpu)conn.send({t:"leave"});location.reload()};
 $("imgw").onclick=()=>{$("imgw").hidden=true};
-
 // 遊び方ガイド
 const TUT=[
  {h:"1. 都市を合体させよう",b:"同じ都市同士をくっつけると、より大きな都市に進化します！\n夕張→熱海→鎌倉…と進化し、最大は「東京」です。"},
@@ -357,7 +364,7 @@ $("tn").onclick=()=>{if(ti<TUT.length-1){ti++;showTut()}};
 $("tx").onclick=()=>{$("tut").hidden=true};
 
 // タイトル画面・ロビー操作
-$("title").onclick=()=>{bgmStart();$("title").hidden=true};
+$("title").onclick=()=>{bgmStart();bgmGo();$("title").hidden=true};
 $("b1").onclick=()=>{$("lobby").hidden=true;startSolo()};
 $("lv").onclick=()=>{if(conn&&conn.open&&!isCpu)conn.send({t:"leave"});location.reload()};
 
@@ -371,7 +378,7 @@ $("b2").onclick=()=>{
   $("sh").hidden=false;
   $("sh").onclick=()=>{if(navigator.share)navigator.share({title:"日本の都市合体ゲーム",text:"部屋コード: "+id,url:location.href});else navigator.clipboard.writeText(id).then(()=>alert("コードをコピーしました: "+id))};
  });
- peer.on("connection",k=>setup(k));
+ peer.on("connection",k=>setupHost(k));
  peer.on("error",e=>{$("st").textContent="エラーが発生しました: "+e.type});
 };
 $("b3").onclick=()=>{
@@ -381,7 +388,7 @@ $("b3").onclick=()=>{
  peer=new Peer();
  peer.on("open",()=>{
   const k=peer.connect("mkjp-"+id);
-  k.on("open",()=>setup(k));
+  k.on("open",()=>setupGuest(k));
   k.on("error",()=>{$("st").textContent="部屋が見つかりませんでした"});
  });
 };
@@ -407,7 +414,7 @@ $("b_rand").onclick=()=>{
     ref.child(targetKey).remove();
     $("st").textContent="相手が見つかりました！接続中...";
     const k=peer.connect(targetPeerId);
-    k.on("open",()=>setup(k));
+    k.on("open",()=>setupGuest(k));
     k.on("error",()=>setupCpu());
    }else{
     const myRef=ref.push({id:myId,t:Date.now()});
@@ -418,7 +425,7 @@ $("b_rand").onclick=()=>{
      matched=true;
      clearTimeout(matchTimer);
      myRef.remove();
-     setup(k);
+     setupHost(k);
     });
     matchTimer=setTimeout(()=>{
      if(matched)return;
