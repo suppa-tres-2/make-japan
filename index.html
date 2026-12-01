@@ -122,4 +122,200 @@ const pick=()=>3+Math.floor(Math.random()*6);
 function reset(){balls=[];fx=[];lastTap={b:null,t:0};skipDrop=false;shield=0;lock=0;pun=null;res="";opp=0;sentP=-1;rdy=false;opRdy=false;ob=[];bt=0;gone=false;pb=best;tl=120;fvt=0;pre=0;flip=false;msl=0;shown=false;ab=[0,0,0,0,0,0,0,0,0,0];if(cpuTimer)clearInterval(cpuTimer);$("end").hidden=true;bgv(.6);power=0;goalL=pick();evt=20;evs=40;msg="";msgT=0;jam=0;cur=rnd();nxt=rnd();x=W/2;cool=0.3;over=false;ui()}
 function drop(){sfx("drop");let dx=x;if(jam>0){jam--;const r=T[cur].r;dx=r+Math.random()*(W-2*r)}balls.push({x:dx,y:flip?H-40:40,vx:0,vy:0,l:cur,age:0,t:0});cur=nxt;nxt=rnd();cool=0.6;ui()}
 function note(s){msg=s;msgT=3.5}
-function absorb(b,q){if(lock>0){note("工場停止中で吸収できない");sfx("ng
+function absorb(b,q){if(lock>0){note("工場停止中で吸収できない");sfx("ng");return}const g=(b.l+1)*(b.l+1);let p=g;note(T[b.l].n+"を日本に吸収");if(conn&&!isCpu){if(conn.open)conn.send({t:"atk",l:b.l})}ab[b.l]++;if(!q)sfx("absorb",b.l);if(conn&&fvt>0)p*=2;power+=p;fx.push({x:b.x,y:b.y,s:"+"+p,t:1.2});const ix=balls.indexOf(b);if(ix>=0)balls.splice(ix,1);ui()}
+function hitM(e){const r=cv.getBoundingClientRect(),cx=(e.clientX-r.left)/r.width*W,cy=(e.clientY-r.top)/r.height*H;let hb=null,bd=9;for(const b of balls){if(!b.m)continue;const d=Math.hypot(b.x-cx,b.y-cy)/T[b.l].r;if(d<1&&d<bd){bd=d;hb=b}}return hb}
+const EV=[
+["中国","妨害","残り時間が10%減った",()=>{tl*=.9}],
+["ロシア","妨害","次の4回は狙いがずれる",()=>{jam=4}],
+["北朝鮮","妨害","ミサイルで盤面がひっくり返る",()=>{msl=1;const c=$("bm");c.width=innerWidth;c.height=innerHeight;c.style.width=innerWidth+"px";c.style.height=innerHeight+"px"}],
+["台湾","支援","次に大きな都市が来る",()=>{nxt=Math.max(nxt,4);ui()}],
+["インド","支援","一番上の都市を1つ撤去",()=>{rmTop()}],
+["トルコ","支援","友好の贈り物で国力+30",()=>{power+=30;ui()}],
+["フィリピン","支援","次に同じ都市がもう1つ続く",()=>{nxt=cur;ui()}],
+["アメリカ","支援","次の妨害を1回防ぐ",()=>{shield++}]
+];
+let bmx=null;
+function beam(){const m=26,a=Math.random(),sd=Math.floor(Math.random()*4);let ox,oy;if(sd===0){ox=a*W;oy=-m}else if(sd===1){ox=a*W;oy=H+m}else if(sd===2){ox=-m;oy=a*H}else{ox=W+m;oy=a*H}const px=Math.random()*W,py=Math.random()*H,d=Math.hypot(px-ox,py-oy),ux=(px-ox)/d,uy=(py-oy)/d,hw=T[2].r;balls=balls.filter(b=>{const rx=b.x-ox,ry=b.y-oy,t=rx*ux+ry*uy,ds=Math.abs(rx*uy-ry*ux),rr=T[b.l].r;return !(t>-rr&&ds<=hw+rr)});bmx={ox,oy,ux,uy,hw,t:.9};const c=$("bm");c.width=innerWidth;c.height=innerHeight;c.style.width=innerWidth+"px";c.style.height=innerHeight+"px"}
+function drawBeam(){const c=$("bm"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);if(!bmx)return;const r=cv.getBoundingClientRect(),sc=r.width/W,{ox,oy,ux,uy,hw,t}=bmx,sx=r.left+ox*sc,sy=r.top+oy*sc,L=3000;g.save();g.globalAlpha=Math.min(1,t*2.5);g.lineCap="butt";g.strokeStyle="rgba(120,220,255,.6)";g.lineWidth=hw*2*sc;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+ux*L,sy+uy*L);g.stroke();g.strokeStyle="rgba(255,255,255,.95)";g.lineWidth=hw*.8*sc;g.stroke();g.restore();g.font=Math.round(46*sc)+"px serif";g.textAlign="center";g.textBaseline="middle";g.fillText("🗼",sx,sy)}
+function drawMsl(){if(msl<=0)return;const c=$("bm"),g=c.getContext("2d"),r=cv.getBoundingClientRect(),p=1-msl,tx=r.left+r.width/2,ty=r.top+r.height/2,sx=innerWidth+40,sy=-40,x=sx+(tx-sx)*p,y=sy+(ty-sy)*p;g.save();g.translate(x,y);g.rotate(Math.PI);g.font="56px serif";g.textAlign="center";g.textBaseline="middle";g.fillText("🚀",0,0);g.restore();if(p>.85){g.font="120px serif";g.textAlign="center";g.textBaseline="middle";g.fillText("💥",tx,ty)}}
+function shake(){for(const b of balls){b.vx+=(Math.random()-.5)*600;b.vy-=200}}
+function hit(l){sfx("hit",l);
+ if(l<6){pun={t:1.6,x:70+Math.random()*(W-140),y:130+Math.random()*(H-300)};power=Math.max(0,power-2);note("パンチを食らった! 国力-2");ui()}
+ else if(l===6){lock=10;note("工場停止! 10秒間 吸収できない")}
+ else if(l===7){const c=balls.filter(b=>!b.s);for(let i=0;i<2&&c.length;i++){const b=c.splice(Math.floor(Math.random()*c.length),1)[0];b.s=2;b.m=false}note("大阪の力で たこ焼きに変えられた!")}
+ else if(l===8){for(let i=0;i<4;i++)balls.push({x:50+Math.random()*(W-100),y:30-i*45,vx:0,vy:0,l:4,age:0,t:0,s:true});note("開港! しゅうまいが4つ降ってきた")}
+ else{beam();note("東京タワーのビーム!")}
+}
+const mc=$("mc"),mx=mc.getContext("2d");mc.width=W;mc.height=H;
+function mini(){const cs=getComputedStyle(document.documentElement);mx.clearRect(0,0,W,H);mx.fillStyle=cs.getPropertyValue("--box");mx.fillRect(0,0,W,H);mx.setLineDash([12,12]);mx.strokeStyle=cs.getPropertyValue("--line");mx.lineWidth=4;mx.beginPath();mx.moveTo(0,LINE);mx.lineTo(W,LINE);mx.stroke();mx.setLineDash([]);for(const q of ob){const t=q[3]===2?{r:T[q[2]].r,c:"#c8742a"}:q[3]?SU:T[q[2]];mx.fillStyle=t.c;mx.beginPath();mx.arc(q[0],q[1],t.r,0,7);mx.fill();mx.lineWidth=3;mx.strokeStyle="rgba(0,0,0,.35)";mx.stroke()}}
+function go(){if(rdy&&opRdy)startVs()}
+function recv(m){if(m.t==="rdy"){opRdy=true;go();return}if(m.t==="leave"){if(!over){res="勝ち(相手が退出)";over=true}gone=true;return}if(over)return;if(m.t==="atk")hit(m.l);else if(m.t==="pw"){opp=m.p;ui()}else if(m.t==="bd"){ob=m.b}else if(m.t==="fev"){note("相手がフィーバー!");sfx("bad")}else if(m.t==="fin"){res="負け";over=true}else if(m.t==="over"){res="勝ち";over=true}}
+function setup(k){isCpu=false;conn=k;document.body.classList.add("vs");$("mw").hidden=false;$("rs").hidden=true;$("lv").hidden=false;k.on("data",recv);k.on("close",()=>{if(!over){res="勝ち(相手が退出)";over=true}gone=true})}
+
+// CPU対戦モードのセットアップ
+function setupCpu(){
+  isCpu=true;
+  conn={open:true, send:(m)=>{/* ダミー */}};
+  document.body.classList.add("vs");
+  $("mw").hidden=true; // CPU画面は非表示
+  $("rs").hidden=true;
+  $("lv").hidden=false;
+  opp=0;
+  // CPUの成長スピード
+  cpuTimer=setInterval(()=>{
+    if(over)return;
+    opp+=Math.floor(Math.random()*3)+1;
+    if(opp>=GOAL&&!over){res="負け";over=true}
+    ui();
+  },1200);
+}
+
+function rmTop(){if(!balls.length)return;let m=balls[0];for(const b of balls)if(b.y<m.y)m=b;balls.splice(balls.indexOf(m),1)}
+function fireEvent(h){const pool=EV.filter(e=>(e[1]==="妨害")===h);const e=pool[Math.floor(Math.random()*pool.length)];if(e[1]==="妨害"&&shield>0){shield--;note("アメリカの支援で"+e[0]+"の妨害を防いだ");return}e[3]();note(e[0]+"の"+e[1]+": "+e[2]);sfx(e[1]==="妨害"?"bad":"good")}
+function step(dt){
+ for(const b of balls){
+  b.vy+=(flip?-1800:1800)*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.age+=dt;const r=T[b.l].r;
+  if(b.x<r){b.x=r;b.vx*=-.2}
+  if(b.x>W-r){b.x=W-r;b.vx*=-.2}
+  if(b.y>H-r){b.y=H-r;b.vy*=-.1;b.vx*=.98}if(flip&&b.y<r){b.y=r;b.vy*=-.1;b.vx*=.98}
+ }
+ const mg=[];
+ for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+  const a=balls[i],b=balls[j],ra=T[a.l].r,rb=T[b.l].r;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),s=ra+rb;
+  if(d>=s||d===0)continue;
+  if(a.l===b.l&&!a.dead&&!b.dead&&!a.s&&!b.s){a.dead=b.dead=true;mg.push([a,b]);continue}
+  const nx=dx/d,ny=dy/d,ma=ra*ra,mb=rb*rb,ov=s-d;
+  a.x-=nx*ov*mb/(ma+mb);a.y-=ny*ov*mb/(ma+mb);
+  b.x+=nx*ov*ma/(ma+mb);b.y+=ny*ov*ma/(ma+mb);
+  const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+  if(vn<0){const k=-1.1*vn/(1/ma+1/mb);a.vx-=k*nx/ma;a.vy-=k*ny/ma;b.vx+=k*nx/mb;b.vy+=k*ny/mb}
+ }
+ if(mg.length){
+  for(const [a,b] of mg){
+   if(a.l<9){balls.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,vx:(a.vx+b.vx)/2,vy:(a.vy+b.vy)/2,l:a.l+1,age:2,t:0,m:true});sfx("merge",a.l+1);if(!conn&&a.l+1>=4){const bn=[1,2,4,7,12,20][a.l-3];tl=Math.min(180,tl+bn);fx.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2-30,s:"+"+bn+"秒",t:1.2})}}else{fvt=10;note(conn?"フィーバー! 10秒間 国力2倍":"フィーバー! 10秒間 時間が止まる");sfx("win");if(conn&&conn.open&&!isCpu)conn.send({t:"fev"})}
+   
+  }
+  balls=balls.filter(b=>!b.dead);
+  
+  ui();
+ }
+}
+function ball(px,py,l,o){
+ const t=o||T[l];ctx.fillStyle=t.c;ctx.beginPath();ctx.arc(px,py,t.r,0,7);ctx.fill();
+ ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.25)";ctx.stroke();
+ const fs=Math.round(Math.min(t.r*.9,t.r*1.7/t.n.length));
+ ctx.font="bold "+fs+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillStyle=t.tc;ctx.fillText(t.n,px,py);
+}
+function draw(){
+ const cs=getComputedStyle(document.documentElement);
+ const fg=cs.getPropertyValue("--fg"),box=cs.getPropertyValue("--box"),ln=cs.getPropertyValue("--line");
+ ctx.clearRect(0,0,W,H);ctx.fillStyle=box;ctx.fillRect(0,0,W,H);
+ ctx.setLineDash([6,6]);ctx.strokeStyle=ln;ctx.lineWidth=2;
+ const ly=flip?H-LINE:LINE;ctx.beginPath();ctx.moveTo(0,ly);ctx.lineTo(W,ly);ctx.stroke();ctx.setLineDash([]);
+ if(!over&&cool<=0){
+  ctx.globalAlpha=.3;ctx.strokeStyle=fg;ctx.beginPath();ctx.moveTo(x,flip?H-40-T[cur].r:40+T[cur].r);ctx.lineTo(x,flip?0:H);ctx.stroke();ctx.globalAlpha=1;
+  ball(x,flip?H-40:40,cur);
+ }
+ 
+ for(const b of balls){ball(b.x,b.y,b.l,b.s===2?{r:T[b.l].r,n:"たこ焼き",c:"#c8742a",tc:"#fff"}:b.s&&SU);if(b.m){ctx.strokeStyle="#ffd24a";ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,T[b.l].r-3,0,7);ctx.stroke()}}
+ 
+ for(const f of fx){ctx.globalAlpha=Math.min(1,f.t);ctx.font="bold 20px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=4;ctx.strokeStyle="#000";ctx.strokeText(f.s,f.x,f.y);ctx.fillStyle="#ffd24a";ctx.fillText(f.s,f.x,f.y);ctx.globalAlpha=1}
+ if(pre>0){ctx.fillStyle="rgba(0,0,0,.45)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";const d=Math.floor(pre);ctx.font="bold "+(d>=1?150:70)+"px sans-serif";ctx.fillText(d>=1?String(d):"スタート!",W/2,H/2)}
+ if(pun){const p=1-pun.t/1.6,a=Math.min(1,pun.t*2),fp=pun.x+90*(1-Math.min(1,p*5));ctx.globalAlpha=a;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="110px serif";ctx.fillText("😵",pun.x,pun.y);ctx.font="90px serif";ctx.fillText("👊",fp+40,pun.y);if(p>.2)ctx.fillText("💥",pun.x+10,pun.y-60);ctx.globalAlpha=1}
+ if(msgT>0){ctx.globalAlpha=Math.min(1,msgT);ctx.fillStyle="rgba(0,0,0,.7)";ctx.fillRect(10,104,W-20,36);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 14px sans-serif";ctx.fillText(msg,W/2,122);ctx.globalAlpha=1}
+}
+function px(e){const r=cv.getBoundingClientRect(),rr=T[cur].r;x=Math.max(rr,Math.min(W-rr,(e.clientX-r.left)/r.width*W))}
+cv.addEventListener("pointerdown",e=>{if(over){if(conn&&conn.open&&!gone&&!isCpu){if(!rdy){rdy=true;conn.send({t:"rdy"});go()}}else if(conn)location.reload();else startSolo();return}px(e);if(pre>0)return;const h=hitM(e),n=performance.now();skipDrop=!!h;if(h){if(lastTap.b===h&&n-lastTap.t<350){absorb(h);lastTap.b=null}else lastTap={b:h,t:n};}});
+cv.addEventListener("pointermove",px);
+
+cv.addEventListener("pointerup",e=>{if(over||cool>0||skipDrop||pre>0)return;px(e);drop()});
+$("rs").addEventListener("click",()=>{if(!conn)startSolo()});
+$("ch").innerHTML=T.map(t=>'<span style="background:'+t.c+';color:'+t.tc+'">'+t.n+'</span>').join("→");
+$("tg").addEventListener("click",()=>{$("ch").hidden=!$("ch").hidden});
+let last=performance.now();
+function loop(n){
+ const dt=Math.min((n-last)/1000,1/30);last=n;const nh=!over&&pre<=0&&!fever&&(conn?Math.max(power,opp)>=GOAL*.75:tl<=10);if(nh&&!hype)note(conn?"勝負どころ! BGM加速":"ラスト10秒!");hype=nh;fever=!over&&fvt>0;rate+=((hype?1.3:1)-rate)*Math.min(1,dt*3);const pausing=pre>0;if(pausing){pre-=dt;const q=Math.floor(Math.max(pre,0));if(q!==cdq){cdq=q;sfx(q>=1?"beep":"go")}if(pre<=0)bgmGo()}
+ if(!over&&!pausing){
+  cool-=dt;evt-=dt;msgT-=dt;lock-=dt;bt-=dt;if(!conn){if(fvt>0)fvt-=dt;else tl-=dt;if(tl<=0){tl=0;over=true;res="タイムアップ"}}else if(fvt>0)fvt-=dt;if(conn&&conn.open&&bt<=0&&!isCpu){bt=.2;conn.send({t:"bd",b:balls.map(b=>[Math.round(b.x),Math.round(b.y),b.l,b.s===2?2:b.s?1:0])})}if(evt<=0){evt=18+Math.random()*4;if(!conn)fireEvent(true)}evs-=dt;if(evs<=0){evs=35+Math.random()*20;if(!conn)fireEvent(false)}for(const f of fx){f.t-=dt;f.y-=30*dt}fx=fx.filter(f=>f.t>0);if(pun){pun.t-=dt;if(pun.t<=0)pun=null}
+  for(let i=0;i<6;i++)step(dt/6);
+  for(const b of balls){
+   if(b.age>1&&(flip?b.y+T[b.l].r>H-LINE:b.y-T[b.l].r<LINE))b.t+=dt;else b.t=0;
+   if(b.t>2&&!over){over=true;if(conn&&!isCpu){res="負け";conn.send({t:"over"})}}
+  }
+ }
+ {const s=Math.ceil(tl);$("tm").textContent=fvt>0?"🔥フィーバー! "+Math.ceil(fvt)+"秒"+(conn?" 国力2倍":""):conn?"":"残り "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}if(over){if(!shown){shown=true;$("end").hidden=false;sfx(res&&res[0]==="勝"?"win":"over");bgv(.2)}endUi()}if(bmx){bmx.t-=dt;if(bmx.t<=0)bmx=null}if(msl>0){msl-=dt;if(msl<=0){flip=!flip;note(flip?"盤面がひっくり返った!":"盤面が元に戻った!");sfx("hit",9)}}abUi();drawBeam();drawMsl();draw();if(conn&&!isCpu)mini();requestAnimationFrame(loop);
+}
+let AC=null,MG=null,BG=null,mute=false,bgmT=null,bgmEl=null,bgmOn=false,bgmPl=false;
+function au(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=mute?0:1;MG.connect(AC.destination);BG=AC.createGain();BG.gain.value=.6;BG.connect(MG)}catch(e){AC=null}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,d,type,v,t0,glide,dst){const a=au();if(!a)return;const t=t0||a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(glide)o.frequency.exponentialRampToValueAtTime(glide,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v||.15,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dst||MG);o.start(t);o.stop(t+d+.05)}
+function nz(d,v,fc){const a=au();if(!a)return;const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1;const s=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=fc;s.buffer=b;g.gain.setValueAtTime(v,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);s.connect(f);f.connect(g);g.connect(MG);s.start()}
+function sfx(n,l){const a=au();if(!a)return;const t=a.currentTime;
+ if(n==="drop")tone(320,.1,"sine",.25,t,150);
+ else if(n==="merge"){const f=330*Math.pow(1.09,l);tone(f,.16,"triangle",.3,t);tone(f*1.5,.2,"sine",.2,t+.06)}
+ else if(n==="absorb"){const f=500+l*60;tone(f,.1,"square",.1,t);tone(f*1.5,.1,"square",.1,t+.08);tone(f*2,.25,"square",.1,t+.16)}
+ else if(n==="hit"){if(l<6){nz(.25,.5,600);tone(140,.25,"sawtooth",.25,t,45)}else if(l===6)tone(500,.5,"square",.12,t,90);else if(l===7){tone(700,.12,"square",.12,t);tone(500,.12,"square",.12,t+.12);tone(300,.2,"square",.12,t+.24)}else if(l===8){tone(196,.8,"sawtooth",.15,t);tone(147,.8,"sawtooth",.15,t)}else{nz(.8,.7,200);tone(60,.8,"sine",.5,t,30)}}
+ else if(n==="bad"){tone(220,.18,"sawtooth",.12,t);tone(165,.3,"sawtooth",.12,t+.15)}
+ else if(n==="good"){tone(660,.1,"triangle",.25,t);tone(880,.1,"triangle",.25,t+.1);tone(1100,.2,"triangle",.25,t+.2)}
+ else if(n==="ng")tone(150,.15,"square",.12,t);
+ else if(n==="beep")tone(660,.15,"square",.12,t);
+ else if(n==="go")tone(1320,.5,"square",.12,t);
+ else if(n==="win")[523,659,784,1047].forEach((f,i)=>tone(f,.25,"triangle",.3,t+i*.14));
+ else if(n==="over")[392,330,262,196].forEach((f,i)=>tone(f,.3,"triangle",.3,t+i*.2))}
+const SA=[67,1,67,.75,65,.25,63,.5,65,.5,67,.5,68,.5,70,.75,70,.25,70,.5,70,.5,70,1.5,0,.5,67,1,67,.75,67,.25,67,.5,68,.5,67,.5,65,.5,63,1,65,1,67,1.5,0,.5,65,.75,67,.25,65,.5,63,.5,62,.5,60,.5,58,.5,60,.5,58,.5,63,.5,65,.5,67,.5,67,.75,65,.25,65,1,67,.75,67,.25,70,.5,70,.5,67,.5,70,.5,67,.5,63,.5,65,.5,70,.5,68,.5,65,.5,67,.75,65,.25,63,1];
+const SB=[58,.75,58,.25,63,2.5,58,.5,63,.75,65,.25,67,3,67,.75,67,.25,70,2.5,67,.5,65,.75,63,.25,65,3,58,.75,58,.25,60,2.5,58,.5,63,.75,65,.25,67,3,70,.75,67,.25,63,2.5,67,.5,65,.75,63,.25,63,3,70,.75,70,.25,72,2.5,70,.5,67,.75,63,.25,65,2.5,70,.5,67,.75,63,.25,58,2.5,58,.5,60,.75,62,.25,63,3,70,.75,70,.25,72,2.5,70,.5,67,.75,63,.25,65,2.5,70,.5,67,.75,63,.25,58,2.5,58,.5,67,.75,65,.25,63,3,0,1];
+const CH=[[3,7,10],[8,0,3],[10,2,5]],CR=[51,56,58];
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function mk(arr,bl,bpm,tr,fv){tr=tr||0;const mel=[];let t=0;for(let i=0;i<arr.length;i+=2){if(arr[i])mel.push([t,arr[i],arr[i+1]]);t+=arr[i+1]}const tot=t,s=60/bpm,ev=[];
+ for(const [t0,m,b] of mel)ev.push([t0*s,m+tr,b*s*.92,0]);
+ for(let b0=0;b0<tot;b0+=bl){const sc=[0,0,0];for(const [t0,m,b] of mel){const ov=Math.min(b0+bl,t0+b)-Math.max(b0,t0);if(ov>0)for(let c=0;c<3;c++)if(CH[c].includes(m%12))sc[c]+=ov}const r=CR[sc.indexOf(Math.max(...sc))]+tr;for(let k=0;k<bl;k++){ev.push([(b0+k)*s,r+(k%2?7:0),s*.9,1]);if(fv){ev.push([(b0+k+.5)*s,r+(k%2?7:0)+12,s*.4,1]);ev.push([(b0+k)*s,0,0,2]);ev.push([(b0+k+.5)*s,0,0,2])}}}
+ return{ev,len:tot*s}}
+function gen(){const a=au();if(!a||bgmT)return;const A=mk(SA,2,96),B=mk(SB,4,76),TL=[];[[A,0],[B,A.len],[A,A.len+B.len]].forEach(([s,o])=>s.ev.forEach(e=>TL.push([e[0]+o,e[1],e[2],e[3]])));TL.sort((x,y)=>x[0]-y[0]);const T=2*A.len+B.len;
+ const F=mk(SA,2,132,2,1),FT=F.ev.sort((x,y)=>x[0]-y[0]);
+ const N={L:TL,T:T,ix:0,off:0,sp:0},V={L:FT,T:F.len,ix:0,off:0,sp:0};let rt=a.currentTime+.2,cur=N;
+ bgmT=setInterval(()=>{const n=a.currentTime;if(n<rt)return;const S=fever?V:N;if(S!==cur){cur=S;if(S===V){V.ix=0;V.off=0;V.sp=0}}
+  S.sp+=(n-rt)*rate;rt=n;
+  while(S.off+S.L[S.ix][0]<S.sp+.5*rate){const e=S.L[S.ix],t=n+(S.off+e[0]-S.sp)/rate,d=e[2]/rate,x=S===V;
+   if(e[3]===2)tone(7000,.03,"square",.02,t,0,BG);
+   else if(e[3]===1){tone(mf(e[1]),d,"triangle",x?.14:.1,t,0,BG);if(hype&&!x){tone(mf(e[1]+12),d*.45,"triangle",.07,t+d*.555,0,BG);tone(7000,.03,"square",.015,t,0,BG)}}
+   else{tone(mf(e[1]),d,"square",x?.07:.05,t,0,BG);tone(mf(e[1]),d,"triangle",.08,t,0,BG);if(hype||x)tone(mf(e[1]+12),d,"square",.035,t,0,BG)}
+   S.ix++;if(S.ix>=S.L.length){S.ix=0;S.off+=S.T}}},50)}
+function bgmStart(){if(bgmOn)return;bgmOn=true;au();const el=new Audio("bgm.mp3");el.loop=true;el.volume=.5;el.muted=mute;bgmEl=el;el.onerror=()=>{if(bgmEl===el){bgmEl=null;if(bgmPl)gen()}};el.play().then(()=>{if(!bgmPl){el.pause();el.currentTime=0}}).catch(()=>{})}
+function bgmGo(){if(!bgmOn||bgmPl)return;bgmPl=true;if(bgmEl){bgmEl.currentTime=0;bgmEl.play().catch(()=>{})}else gen()}
+function bgmStop(){bgmPl=false;if(bgmT){clearInterval(bgmT);bgmT=null}if(bgmEl)bgmEl.pause()}
+function bgv(v){if(BG)BG.gain.value=v;if(bgmEl)bgmEl.volume=v*.8}
+$("mu").onclick=()=>{mute=!mute;if(MG)MG.gain.value=mute?0:1;if(bgmEl)bgmEl.muted=mute;$("mu").textContent=mute?"🔇":"🔊"};
+function startSolo(){bgmStop();cdq=-1;reset();pre=5.99}
+function startVs(){bgmStop();cdq=-1;reset();pre=5.99}
+function endUi(){
+ const top=ab.reduce((m,c,i)=>c?i:m,-1),k=ab.reduce((s,c)=>s+c,0);
+ $("e1").textContent=res||"ゲームオーバー";
+ $("e2").textContent=(conn?"自分 国力 "+power+" / 相手 国力 "+opp:"国力 "+power+(power>pb?" 記録更新!":"")+"\n最高国力 "+best)+"\n吸収した都市 "+k+"回\nいちばん大きい吸収 "+(top<0?"なし":T[top].n);
+ $("eb").textContent=conn?(isCpu?"もう一度":(gone?"戻る":rdy?"相手の準備を待っています":"準備OK")):"もう一度";
+ $("et").textContent=conn&&!gone&&!rdy&&opRdy&&!isCpu?"相手は準備OK":"";
+}
+function snap(){
+ const c=document.createElement("canvas");c.width=600;c.height=820;const g=c.getContext("2d");
+ g.fillStyle="#fff8ec";g.fillRect(0,0,600,820);g.textAlign="center";g.textBaseline="middle";
+ g.fillStyle="#3b2a1a";g.font="bold 38px sans-serif";g.fillText("日本の都市合体ゲーム",300,60);
+ g.fillStyle="#e0405a";g.font="bold 60px sans-serif";g.fillText($("e1").textContent,300,140);
+ g.fillStyle="#3b2a1a";g.font="30px sans-serif";
+ $("e2").textContent.split("\n").forEach((t,i)=>g.fillText(t,300,215+i*46));
+ g.drawImage(cv,170,400,260,375);
+ g.font="22px sans-serif";g.fillText(new Date().toLocaleDateString("ja-JP"),300,800);
+ return c}
+function save(){
+ snap().toBlob(async bl=>{
+  const f=new File([bl],"city-merge.png",{type:"image/png"});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"日本の都市合体ゲーム"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const u=URL.createObjectURL(bl),a=document.createElement("a");a.href=u;a.download="city-merge.png";document.body.appendChild(a);a.click();a.remove();
+  $("img").src=u;$("imgw").hidden=false;
+ });
+}
+$("eb").onclick=()=>{if(conn){if(isCpu){startVs();return}if(gone||!conn.open){location.reload();return}if(!rdy){rdy=true;conn.send({t:"rdy"});go()}}else startSolo()};
+$("es").onclick=save;
+$("ex").onclick=()=>{if(conn&&conn.open&&!isCpu)conn.send({t:"leave"});location.reload()};
+$("imgw").onclick=()=>{$("imgw").hidden=true};
+const IMG=["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYYAAAF9CAMAAAA3Cz8NAAABgFBMVEX////+/v79/f7//ff/+Oz+/Pb++/PX++/X8+/j8+vT8+fP6+PL7+PH4+f779u739e/39e719vz98e328+v37+Pz8e3y8Ovy8Ory8Onw8PDZ8tDy7eTr6+/p5+Pm5N/m5N7i5vjd4Pbr5Nre3djk3NLi17/s0or/0krvznjovGHT7Mqo5s/Q3NnW1dHV087T0svXzsLSzcTUyr3M0u/Hz8HFyc2n5c6l4suf2MJ/0ceNzbx7y8G/w8nDwb3Kw7e8vb7FvbS8wbXEuKaxvsKsvayrtsygtqmEwbKFtqhvt+hvtq5ttOO2raW9qXXJnE2wmFmjp7ugkn2PpNWEqpuElfGQkZ96opl6jPBsrstppL9pnbhnk5njZXiahVCJf3GDbjF3iex2g8p5cWx2ZD5kgb1jgnZYc5Vcbl5rXk1mVjhOYl9JVk/fP1lcTDNRSDNMPSlBSkVCPCZDNCE/Lh47PTM7Kho4ODE0LIIwKBwtIxYsHxQrHRIlHwocFwgLCgMAAACzjY41AAArk0lEQVR42u2di1faWNfw2xE+FvJOsRWV9bKQDxDpY7sQpCgMKopSyCjLRUrLeHkKlWUkkJdLAyEgVf/1b5+TBAKCgoqtztkzVS4hwP6dfTtnn/hMQ+QXkGdHQWhYfeasDGEA0LwKAYfAYKHYKAafAQKHIKBYPBOAgaCgf5B8aA/EPKxYfv1t3v8L7c6D503d29x6790y211+hH923eZ69B6q23Xv68M6l/9vff9+2r/Yw3v9p//JvY/9/8L/p2v7//1sX53qL2lZ2Y6zMznjZ1W01M16r2pP92f15WefY3O03bKtvH1p1Zev2lD4+3b1H61G07K7D/8aZ2aWjXfXW07d72o0j9q3Z53fW9uD91m/u3O3d0rY1d2qLp1W+Sfv14bZdf/4+7fP95mO+9pW11O7x809v/Hl518d6e3n77m7v/6b2XfN7/62G3pP19/m7F2qXz250v92/t5+M7//0O+7d5vfH784/vH2+3Yxvv1+/+N/81w/7v//1d5c2e5vfH7/8nuf7+v2/b1u83D2u/tq2uD/z07u5z9/vvv937+y32N/d6N/eH1qG18c1b7wXN//+qf9547s+W57Pj2wHq2z6q62e920V9u3c//v962m0vW/b7vL1+5/ffZ+3/f7/3/+/f36Xb2+bV6fbbbf7bbf332PtvXv+s1//9q/2b5vd69/bN//7V/+c2+7Xn9PZdf/X37b2d2+/t+8r+/07e//x9z+p93u//7uvv9u3983H79v3/781tq8f3vP3/+f22tv7x//27fN604fLz0+v/13f//7q1vvv///v/v61+n/r+u+b+/1357f/983F9r2b6a0v5vcfq4+7p6f//+379ff9r12/e//w///9rvv+w//v5/2+43b5PcfVv2L9/d+u7f7N6d2tv3f//9rfp63v/f//964r62vfv//z33/z/+5f7396v9v/+P///1X/5vv///V/e3f8/+3u/3/7c7v8/3//v//7//u//3t2e2e92v73q//f74+v3//v//v//v//n7//+2/w+u9f//v9Xq//s//3v////9//t8d1aWb8a2s7X99sO2p5v0q3b/7///+7p8c9f7a3ff3///f///v//+v//vr//+v//vr//+r//r//+r//+v//vr//+r//r//+r//6v//r//+r//7//rv//r//7//r//r//r//r//r//r//6v//6v//r//7//v//r//r//r//r//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//v//`
+
